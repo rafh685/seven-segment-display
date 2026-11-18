@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>From 4 switches to a picture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#15191d; --mut:#5f6b75; --faint:#9aa5ae; --line:#dfe4e8; --panel:#f5f7f8;
+  --acc:#0b7a66; --accSoft:#e2f1ec;
+  --led:#e23b3b; --ledOff:#eef0f2; --hl:#ffd23f;
+  --w1:#1fa463; --w0:#c3cbd1;
+  --g1:#2f5d9b; --g2:#0b7a66; --g3:#7c4dbe; --g4:#c2417a;
+  --font:'Archivo',Helvetica,Arial,sans-serif; --mono:'JetBrains Mono',Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#e8ebee;font-family:var(--font);color:var(--ink);overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1600px;height:900px;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.08);overflow:hidden;transform-origin:center center}
+.slide{position:absolute;inset:0;padding:64px 88px 84px;opacity:0;visibility:hidden;transform:translateX(28px);transition:opacity .45s ease,transform .45s ease,visibility 0s linear .45s}
+.slide.on{opacity:1;visibility:visible;transform:none;transition:opacity .45s ease,transform .45s ease}
+.slide.back{transform:translateX(-28px)}
+.kick{font-family:var(--mono);font-size:15px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);margin:0 0 14px}
+h1{font-size:50px;font-weight:800;letter-spacing:-.015em;line-height:1.08;margin:0 0 14px;max-width:1300px}
+h1 .soft{color:var(--faint)}
+.lead{font-size:23px;line-height:1.45;color:var(--mut);margin:0 0 24px;max-width:1150px}
+p{font-size:21px;line-height:1.5;margin:8px 0}
+.mono{font-family:var(--mono)}
+.row{display:flex;gap:48px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 26px}
+.note{border-left:4px solid var(--acc);background:var(--accSoft);border-radius:0 12px 12px 0;padding:14px 20px;font-size:19px;line-height:1.45}
+.btn{font-family:var(--font);font-size:17px;font-weight:600;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:10px 18px;cursor:pointer;transition:border-color .2s,color .2s,transform .1s}
+.btn:hover{border-color:var(--acc);color:var(--acc)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.primary:hover{color:#fff;filter:brightness(1.08)}
+.chip{display:inline-block;font-family:var(--mono);font-size:13px;font-weight:700;padding:3px 9px;border-radius:999px}
+.chip.on{background:#fde8e8;color:var(--led)}
+.chip.off{background:var(--ledOff);color:var(--faint)}
+/* switches */
+.switches{display:flex;gap:18px}
+.sw{display:flex;flex-direction:column;align-items:center;gap:8px;user-select:none}
+.sw .w{font-family:var(--mono);font-size:15px;color:var(--mut)}
+.sw .t{width:84px;height:84px;border-radius:18px;border:2px solid var(--line);background:#fff;font-family:var(--mono);font-size:38px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+.sw .t.on{background:var(--w1);border-color:var(--w1);color:#fff}
+.sw .n{font-size:18px;font-weight:700}
+.sw.small .t{width:62px;height:62px;font-size:28px;border-radius:14px}
+.sw.unused{opacity:.4}
+/* tables */
+table{border-collapse:separate;border-spacing:0;font-size:18px}
+th,td{padding:7px 12px;text-align:center;border-bottom:1px solid var(--line)}
+th{font-size:13px;font-family:var(--mono);letter-spacing:.06em;color:var(--mut);font-weight:600;border-bottom:2px solid var(--ink);text-transform:uppercase}
+td.code{font-family:var(--mono);letter-spacing:.12em}
+td.v1{color:#fff;background:var(--led);font-weight:700}
+td.v0{color:var(--faint)}
+tr.cur td{background:#fff6cf}
+tr.cur td.v1{background:var(--led)}
+.grp-in{background:#f3f6f8}
+/* nav */
+#nav{position:absolute;left:0;right:0;bottom:0;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 88px;font-size:14px;color:var(--faint);font-family:var(--mono)}
+#nav button{background:none;border:none;font-family:var(--mono);font-size:14px;color:var(--mut);cursor:pointer;padding:8px 10px}
+#nav button:hover{color:var(--acc)}
+#prog{position:absolute;left:0;bottom:0;height:4px;background:var(--acc);transition:width .4s ease}
+/* kmap */
+.kmap text{font-family:var(--font)}
+.kcell{cursor:default}
+.kcell.click{cursor:pointer}
+.kcell rect.bg{fill:#fff;transition:fill .2s}
+.kcell.click:hover rect.bg{fill:#f2f7f5}
+.kcell.cur rect.bg{fill:#fff6cf}
+.kval{font-size:34px;font-weight:700;text-anchor:middle;dominant-baseline:central;transition:opacity .2s}
+.kval.one{fill:var(--ink)} .kval.zero{fill:var(--faint);font-weight:500} .kval.x{fill:#c6ced4;font-weight:500}
+.pop{animation:pop .35s ease}
+@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.gshape{fill-opacity:.08;stroke-width:4;opacity:0;transition:opacity .45s ease}
+.gshape.show{opacity:1}
+.term{display:inline-block;opacity:.18;transition:opacity .4s ease}
+#groupListA,#groupListB{max-width:660px}
+.term.show{opacity:1}
+/* circuit */
+.circ .wire{fill:none;stroke-width:3;stroke-linecap:round;transition:stroke .2s}
+.circ .w1{stroke:var(--w1)} .circ .w0{stroke:var(--w0)}
+.circ .dot1{fill:var(--w1)} .circ .dot0{fill:var(--w0)}
+.circ .gate{fill:#fff;stroke:var(--ink);stroke-width:2.5}
+.circ .lab{font-family:var(--font);font-size:17px;font-weight:700;fill:var(--ink)}
+.circ .lab2{font-family:var(--font);font-size:14px;fill:var(--mut)}
+.circ .pin{cursor:pointer}
+.circ .pin rect{transition:fill .2s,stroke .2s}
+.circ .lamp{transition:fill .2s}
+/* pixel screen */
+.screen{display:grid;gap:8px;padding:16px;background:#101418;border-radius:16px}
+.screen div{border-radius:6px;background:#2a3036;transition:background .25s,box-shadow .25s}
+.screen div.on{background:var(--led);box-shadow:0 0 14px rgba(226,59,59,.65)}
+.picbtn{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:14px;border:1.5px solid var(--line);background:#fff;cursor:pointer;font-family:var(--font);transition:border-color .2s,background .2s}
+.picbtn.on{border-color:var(--acc);background:var(--accSoft)}
+.picbtn .nm{font-size:19px;font-weight:700}
+.picbtn .cd{font-family:var(--mono);font-size:17px;color:var(--acc);font-weight:700;letter-spacing:.1em}
+.mini{display:grid;grid-template-columns:repeat(4,12px);gap:3px}
+.mini div{width:12px;height:12px;border-radius:2px;background:#e3e7ea}
+.mini div.on{background:var(--led)}
+.mini div.me{outline:3px solid var(--hl);outline-offset:1px}
+.big{font-size:30px;font-weight:800}
+.reveal{opacity:0;transition:opacity .35s}
+.reveal.show{opacity:1}
+.fade-in{animation:fadeUp .6s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div id="stage">
+
+<!-- 1 TITLE -->
+<section class="slide" data-title="Title">
+  <div class="row" style="height:100%;align-items:center;gap:80px">
+    <div style="flex:1">
+      <p class="kick">Discrete Mathematics · Final project</p>
+      <h1 style="font-size:76px;line-height:1.02">From 4 switches<br>to a picture</h1>
+      <p class="lead" style="margin-top:22px">How a logic circuit turns 4 bits into a digit on a seven-segment display, and then into a picture on a tiny screen.</p>
+      <p class="mono" style="font-size:15px;color:var(--faint);margin-top:40px">Use ← → to move · F for full screen</p>
+    </div>
+    <div class="col" style="align-items:center;gap:26px">
+      <div id="titleDisp"></div>
+      <div class="mono" id="titleCode" style="font-size:26px;letter-spacing:.2em;color:var(--acc);font-weight:700"></div>
+    </div>
+    <div id="titleScreen"></div>
+  </div>
+</section>
+
+<!-- 2 PROBLEM -->
+<section class="slide" data-title="The problem">
+  <p class="kick">The project</p>
+  <h1>Our problem</h1>
+  <div class="row" style="margin-top:22px;gap:40px">
+    <div class="card" style="flex:1.2">
+      <p class="mono" style="font-size:14px;color:var(--mut);margin:0 0 10px">PROJECT 1 · DIFFICULTY 3 / 10</p>
+      <p style="font-size:28px;line-height:1.4;margin:0"><b>Design a circuit for a seven-segment display.</b> The input is a number from 0 to 9 in binary, and the display should show the input number.</p>
+    </div>
+    <div class="card" style="flex:1">
+      <p class="mono" style="font-size:14px;color:var(--mut);margin:0 0 10px">GOING FURTHER</p>
+      <p style="font-size:24px;line-height:1.45;margin:0">Prof. Isaza asked us to go further: <b>use the same idea to draw pictures</b> on a small screen.</p>
+    </div>
+  </div>
+  <h2 style="font-size:24px;margin:44px 0 16px">Today</h2>
+  <div class="row" style="gap:18px" id="agenda"></div>
+</section>
+
+<!-- 3 THE DISPLAY -->
+<section class="slide" data-title="The display">
+  <p class="kick">1 · The display</p>
+  <h1>Seven bars, named a to g</h1>
+  <p class="lead">Each digit is a choice of which bars to light. Click a digit.</p>
+  <div class="row" style="align-items:center;gap:90px;margin-top:10px">
+    <div id="dispLabeled"></div>
+    <div class="col" style="gap:20px">
+      <div id="digitButtons" style="display:grid;grid-template-columns:repeat(5,92px);gap:12px"></div>
+      <p id="digitSays" style="font-size:22px;min-height:66px;max-width:560px"></p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 BINARY -->
+<section class="slide" data-title="Binary">
+  <p class="kick">2 · The input</p>
+  <h1>A circuit only understands 0 and 1</h1>
+  <p class="lead">So each digit goes in as 4 bits, called A, B, C and D. Each bit is worth a power of two. Click the switches.</p>
+  <div class="row" style="align-items:flex-start;gap:70px;margin-top:6px">
+    <div class="col" style="gap:30px">
+      <div class="switches" id="binSw"></div>
+      <div class="card" style="min-width:520px">
+        <p class="mono" style="font-size:24px;margin:0" id="binSum"></p>
+        <p style="font-size:44px;font-weight:800;margin:10px 0 0" id="binVal"></p>
+      </div>
+    </div>
+    <div>
+      <table id="binTable"></table>
+    </div>
+  </div>
+</section>
+
+<!-- 5 TRUTH TABLE -->
+<section class="slide" data-title="Which bars light up">
+  <p class="kick">3 · Which bars light up</p>
+  <h1>One table for the whole display</h1>
+  <p class="lead" style="margin-bottom:16px">Left: the 4 input bits. Right: the 7 bars, 1 = on. Point at a row to see the digit.</p>
+  <div class="row" style="gap:60px;align-items:flex-start">
+    <table id="truthTable"></table>
+    <div class="col" style="align-items:center;gap:12px;padding-top:20px">
+      <div id="truthDisp"></div>
+      <div class="mono" id="truthCode" style="font-size:24px;letter-spacing:.2em;font-weight:700;color:var(--acc)"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 SEGMENT A DIGITS -->
+<section class="slide" data-title="Segment a: the digits">
+  <p class="kick">4 · Segment a, step by step</p>
+  <h1>When is the top bar on?</h1>
+  <p class="lead">One bar at a time. The top bar <b style="background:var(--hl);padding:0 6px;border-radius:4px;color:var(--ink)">a</b> is on for 0, 2, 3, 5, 6, 7, 8 and 9. It is off for 1 and 4.</p>
+  <div id="stripA" style="display:flex;gap:26px;margin-top:30px"></div>
+</section>
+
+<!-- 7 SEGMENT A KMAP FILL -->
+<section class="slide" data-title="Segment a: fill the K-map">
+  <p class="kick">4 · Segment a, step by step</p>
+  <h1>Put each digit in the K-map</h1>
+  <div class="row" style="gap:46px;align-items:flex-start;margin-top:4px">
+    <table id="fillList" style="font-size:17px"></table>
+    <div class="col" style="gap:14px">
+      <div id="kmapFill"></div>
+      <div class="row" style="gap:10px;align-items:center">
+        <button class="btn primary" onclick="fillNext()">Next digit →</button>
+        <button class="btn" onclick="fillAll()">Fill all</button>
+        <button class="btn" onclick="fillReset()">Reset</button>
+        <button class="btn" onclick="fillCheck()">Check</button>
+      </div>
+      <p id="fillMsg" style="font-size:19px;min-height:30px;margin:0;color:var(--mut)"></p>
+    </div>
+    <div class="col" style="gap:14px;max-width:330px;padding-top:6px">
+      <div class="note">Each cell is one 4-bit code: <b>A B</b> from the column, <b>C D</b> from the row.</div>
+      <div class="note">Write <b>1</b> if a is on, <b>0</b> if it is off.</div>
+      <div class="note">Codes 10 to 15 never happen. We write <b>X</b>, "don't care".</div>
+      <p style="font-size:16px;color:var(--faint)">Click a cell to type 1 / 0 yourself.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 8 SEGMENT A GROUPS -->
+<section class="slide" data-title="Segment a: the groups">
+  <p class="kick">4 · Segment a, step by step</p>
+  <h1>The shortcut: circle groups of 1s</h1>
+  <div class="row" style="gap:56px;align-items:flex-start;margin-top:8px">
+    <div id="kmapA"></div>
+    <div class="col" style="gap:18px;flex:1">
+      <div class="card" style="padding:16px 22px">
+        <p style="margin:0 0 6px;font-size:18px"><b>Rules</b></p>
+        <p style="margin:0;font-size:18px;color:var(--mut)">A group is a rectangle of 1, 2, 4 or 8 cells. Only 1s and X inside. Groups can wrap around the edges. Take the biggest groups first.</p>
+      </div>
+      <div id="groupListA" class="col" style="gap:10px"></div>
+      <p style="font-size:40px;font-weight:800;margin:6px 0 0" id="formulaA"></p>
+      <div class="row" style="gap:10px"><button class="btn primary" onclick="nextGroupA()">Next group →</button><button class="btn" onclick="resetGroupA()">Reset</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 SEGMENT B -->
+<section class="slide" data-title="Segment b">
+  <p class="kick">5 · Segment b, faster</p>
+  <h1>Same steps for the top-right bar</h1>
+  <div id="stripB" style="display:flex;gap:16px;margin:6px 0 18px"></div>
+  <div class="row" style="gap:56px;align-items:flex-start">
+    <div id="kmapB"></div>
+    <div class="col" style="gap:14px;flex:1">
+      <div id="groupListB" class="col" style="gap:10px"></div>
+      <p style="font-size:40px;font-weight:800;margin:6px 0 0" id="formulaB"></p>
+      <div class="row" style="gap:10px"><button class="btn primary" onclick="nextGroupB()">Next group →</button><button class="btn" onclick="resetGroupB()">Reset</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 ALL FORMULAS -->
+<section class="slide" data-title="All seven bars">
+  <p class="kick">6 · The other bars</p>
+  <h1>Same method for c, d, e, f and g</h1>
+  <p class="lead">Point at a formula to see its bar.</p>
+  <div class="row" style="gap:80px;align-items:center">
+    <div id="allDisp"></div>
+    <table id="allTable" style="font-size:22px"></table>
+  </div>
+</section>
+
+<!-- 11 ONE BAR CIRCUIT -->
+<section class="slide" data-title="One bar as a circuit">
+  <p class="kick">7 · From formula to circuit</p>
+  <h1>One bar = one small circuit</h1>
+  <p class="lead" style="margin-bottom:10px">a = A + C + BD + B̄D̄. AND gates for the pairs, NOT gates for B̄ and D̄, one OR gate. Click the inputs. <span style="color:var(--w1);font-weight:700">Green wire = 1</span>, grey = 0.</p>
+  <div class="row" style="gap:40px;align-items:center">
+    <div id="circA" style="width:1000px;height:600px"></div>
+    <div class="col" style="align-items:center;gap:14px;width:380px">
+      <div class="row" style="gap:10px">
+        <button class="btn" id="exA2" onclick="exA(2)">Digit 2: a on</button>
+        <button class="btn" id="exA4" onclick="exA(4)">Digit 4: a off</button>
+      </div>
+      <div id="circADisp"></div>
+      <div class="mono" id="circACode" style="font-size:22px;font-weight:700"></div>
+      <div id="circAWhy" style="font-size:18px;line-height:1.6;color:var(--mut);text-align:center"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 FULL CIRCUIT -->
+<section class="slide" data-title="The full circuit">
+  <div class="row" style="height:100%;gap:30px;align-items:stretch">
+    <div class="col" style="width:400px;gap:16px">
+      <p class="kick" style="margin:0">8 · The full circuit</p>
+      <h1 style="font-size:44px">All seven bars, live</h1>
+      <p style="font-size:19px;color:var(--mut);margin:0">Click a switch, or a pin in the circuit. Every formula updates, and the display shows the result.</p>
+      <div class="switches" id="fullSw" style="gap:10px;margin-top:6px"></div>
+      <div class="row" style="gap:24px;align-items:center;margin-top:8px">
+        <div id="fullDisp"></div>
+        <div class="col" style="gap:4px">
+          <div class="mono" id="fullCode" style="font-size:24px;font-weight:700;letter-spacing:.15em"></div>
+          <div id="fullSays" style="font-size:18px;color:var(--mut);max-width:150px"></div>
+        </div>
+      </div>
+    </div>
+    <div id="circFull" style="flex:1;height:820px;margin-top:-30px"></div>
+  </div>
+</section>
+
+<!-- 13 PICTURES -->
+<section class="slide" data-title="Going further: pictures">
+  <p class="kick">9 · Going further</p>
+  <h1>Same idea, new output: a 4 × 4 screen</h1>
+  <p class="lead">16 pixels instead of 7 bars. We give each picture its own 4-bit code. When that code goes in, the circuit lights that picture, because we built the circuit around these codes.</p>
+  <div class="row" style="gap:70px;align-items:center;margin-top:4px">
+    <div class="col" style="gap:12px" id="picButtons"></div>
+    <div id="picScreen"></div>
+    <div class="col" style="gap:14px;max-width:380px">
+      <div class="note">The circuit does not "know" what a plus looks like. It only computes 16 formulas, one per pixel.</div>
+      <div class="note">Codes 0100 to 1111 are not used: don't care (X).</div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 PIXEL KMAPS -->
+<section class="slide" data-title="Pixel K-maps">
+  <p class="kick">10 · One pixel at a time</p>
+  <h1>Each pixel gets its own K-map</h1>
+  <div class="row" style="gap:70px;margin-top:10px" id="pixK"></div>
+  <div class="note" style="margin-top:4px;max-width:1300px;font-size:18px">With only 4 pictures, every 1 sits in the first column (A = 0, B = 0) and the rest is X. So <b>A and B drop out</b>: 2 bits are enough for 4 pictures. More pictures would bring A and B back.</div>
+</section>
+
+<!-- 15 PIXEL CIRCUIT -->
+<section class="slide" data-title="The pixel circuit">
+  <div class="row" style="height:100%;gap:30px;align-items:stretch">
+    <div class="col" style="width:420px;gap:16px">
+      <p class="kick" style="margin:0">11 · The pixel circuit</p>
+      <h1 style="font-size:44px">16 pixels, live</h1>
+      <p style="font-size:19px;color:var(--mut);margin:0">Pick a picture code. A and B are not used by any formula.</p>
+      <div class="switches" id="pixSw" style="gap:10px;margin-top:6px"></div>
+      <div class="row" style="gap:22px;align-items:center;margin-top:10px">
+        <div id="pixScreenLive"></div>
+        <div id="pixSays" style="font-size:19px;color:var(--mut);max-width:170px"></div>
+      </div>
+    </div>
+    <div id="circPix" style="flex:1;height:800px;margin-top:-16px"></div>
+  </div>
+</section>
+
+<!-- 16 ZOOM OUT -->
+<section class="slide" data-title="Zoom out">
+  <p class="kick">12 · Zoom out</p>
+  <h1>What happens when the screen grows?</h1>
+  <div class="row" style="gap:34px;align-items:flex-end;margin-top:20px" id="zoomRow"></div>
+  <div class="note" style="margin-top:26px;font-size:20px;max-width:1420px"><b>The problem:</b> one formula per pixel, and to choose <i>any</i> picture you need one input bit per pixel. A phone would need millions of formulas with millions of inputs each. That is why real screens <b>store</b> the picture in memory and light it row by row, instead of computing it with one big formula circuit.</div>
+</section>
+
+<!-- 17 QUESTIONS -->
+<section class="slide" data-title="Your turn">
+  <p class="kick">Your turn</p>
+  <h1>Two questions</h1>
+  <div class="row" style="gap:40px;margin-top:30px">
+    <div class="card" style="flex:1">
+      <p class="mono" style="font-size:14px;color:var(--acc);margin:0 0 10px;font-weight:700">QUESTION 1</p>
+      <p style="font-size:28px;line-height:1.35;margin:0 0 20px"><b>Which digit lights the fewest bars?</b> How many?</p>
+      <button class="btn" onclick="this.nextElementSibling.classList.add('show')">Show answer</button>
+      <div class="reveal" style="margin-top:18px;display:flex;gap:24px;align-items:center"><div id="q1disp"></div><p style="font-size:24px;margin:0">Digit <b>1</b>: only 2 bars, b and c.</p></div>
+    </div>
+    <div class="card" style="flex:1">
+      <p class="mono" style="font-size:14px;color:var(--acc);margin:0 0 10px;font-weight:700">QUESTION 2</p>
+      <p style="font-size:28px;line-height:1.35;margin:0 0 20px"><b>On the pixel circuit, what shows for 0010? And for 0111?</b></p>
+      <button class="btn" onclick="this.nextElementSibling.classList.add('show')">Show answer</button>
+      <div class="reveal" style="margin-top:18px;display:flex;gap:24px;align-items:center"><div id="q2screen"></div><p style="font-size:24px;margin:0">0010 is the <b>border</b>. 0111 is never used, so it is "don't care": the circuit may show anything.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 18 SUMMARY -->
+<section class="slide" data-title="Summary">
+  <p class="kick">Summary</p>
+  <h1>What we did</h1>
+  <div class="col" style="gap:18px;margin-top:26px;max-width:1300px" id="summary"></div>
+</section>
+
+<div id="nav"><button onclick="go(-1)">← back</button><span id="navTxt"></span><button onclick="go(1)">next →</button></div>
+<div id="prog"></div>
+</div>
+
+<script>
+const DATA = {"SEG": {"0": "abcdef", "1": "bc", "2": "abdeg", "3": "abcdg", "4": "bcfg", "5": "acdfg", "6": "acdefg", "7": "abc", "8": "abcdefg", "9": "abcdfg"}, "SEGF": {"a": [[["A", 1]], [["C", 1]], [["B", 1], ["D", 1]], [["B", 0], ["D", 0]]], "b": [[["B", 0]], [["C", 0], ["D", 0]], [["C", 1], ["D", 1]]], "c": [[["B", 1]], [["D", 1]], [["C", 0]]], "d": [[["A", 1]], [["C", 1], ["B", 0]], [["C", 1], ["D", 0]], [["B", 0], ["D", 0]], [["B", 1], ["D", 1], ["C", 0]]], "e": [[["C", 1], ["D", 0]], [["B", 0], ["D", 0]]], "f": [[["A", 1]], [["B", 1], ["C", 0]], [["B", 1], ["D", 0]], [["C", 0], ["D", 0]]], "g": [[["A", 1]], [["B", 1], ["C", 0]], [["C", 1], ["B", 0]], [["C", 1], ["D", 0]]]}, "PICS": [[[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]], [[0, 1, 1, 0], [1, 1, 1, 1], [0, 1, 1, 0], [0, 0, 0, 0]], [[1, 1, 1, 1], [1, 0, 0, 1], [1, 0, 0, 1], [1, 1, 1, 1]], [[1, 0, 1, 0], [0, 1, 0, 1], [1, 0, 1, 0], [0, 1, 0, 1]]], "PIXF": [[[["C", 1]], [["D", 0]]], [[["C", 0], ["D", 1]], [["C", 1], ["D", 0]]], [[["C", 1]], [["D", 1]]], [[["C", 1], ["D", 0]]], [[["C", 0], ["D", 1]], [["C", 1], ["D", 0]]], [[["C", 0]], [["D", 1]]], [[["C", 0], ["D", 1]]], [[["C", 1]], [["D", 1]]], [[["C", 1]]], [[["C", 0], ["D", 1]]], [[["C", 0]], [["D", 1]]], [[["C", 1], ["D", 0]]], [[["C", 1], ["D", 0]]], [[["C", 1]]], [[["C", 1], ["D", 0]]], [[["C", 1]], [["D", 0]]]]};
+const SEG = DATA.SEG, SEGF = DATA.SEGF, PICS = DATA.PICS, PIXF = DATA.PIXF;
+const BARS = "abcdefg";
+const BARNAME = {a:"top",b:"top right",c:"bottom right",d:"bottom",e:"bottom left",f:"top left",g:"middle"};
+const PICNAME = ["Diagonal","Plus","Border","Checkerboard"];
+const VARS = ["A","B","C","D"];
+const bitsOf = n => ({A:(n>>3)&1,B:(n>>2)&1,C:(n>>1)&1,D:n&1});
+const code = n => n.toString(2).padStart(4,"0");
+const evTerm = (t,v) => t.every(([x,p]) => v[x]===p) ? 1 : 0;
+const evF = (terms,v) => terms.some(t => evTerm(t,v)) ? 1 : 0;
+const lit = (x,p) => p ? x : x + "̄";
+const tstr = t => t.map(([x,p]) => lit(x,p)).join("");
+const fstr = f => f.map(tstr).join(" + ");
+const segOn = (n,s) => n <= 9 ? SEG[n].includes(s) : !!evF(SEGF[s], bitsOf(n));
+
+/* ---------- seven-segment drawing ---------- */
+const SEGPTS = {
+  a:[[12,8],[16,4],[44,4],[48,8],[44,12],[16,12]],
+  g:[[12,50],[16,46],[44,46],[48,50],[44,54],[16,54]],
+  d:[[12,92],[16,88],[44,88],[48,92],[44,96],[16,96]],
+  f:[[4,16],[8,12],[12,16],[12,44],[8,48],[4,44]],
+  b:[[48,16],[52,12],[56,16],[56,44],[52,48],[48,44]],
+  e:[[4,58],[8,54],[12,58],[12,86],[8,90],[4,86]],
+  c:[[48,58],[52,54],[56,58],[56,86],[52,90],[48,86]]
+};
+function seven(onFn, opt={}){
+  const w = opt.w || 120, h = w*100/60, hl = opt.hl, labels = opt.labels;
+  const on = opt.on || "var(--led)", off = opt.off || "var(--ledOff)";
+  let s = `<svg width="${w}" height="${h}" viewBox="-2 -2 64 104" style="overflow:visible">`;
+  for (const k of BARS){
+    const pts = SEGPTS[k];
+    if (hl === k){
+      const xs = pts.map(p=>p[0]), ys = pts.map(p=>p[1]);
+      const x0=Math.min(...xs)-3, y0=Math.min(...ys)-3, x1=Math.max(...xs)+3, y1=Math.max(...ys)+3;
+      s += `<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" rx="4" fill="var(--hl)"/>`;
+    }
+    s += `<polygon points="${pts.map(p=>p.join(",")).join(" ")}" fill="${onFn(k)?on:off}" style="transition:fill .25s"/>`;
+    if (labels){
+      const cx = pts.reduce((a,p)=>a+p[0],0)/6, cy = pts.reduce((a,p)=>a+p[1],0)/6;
+      const dx = (k==="f"||k==="e") ? -9 : (k==="b"||k==="c") ? 9 : 0;
+      const dy = (k==="a") ? -8 : (k==="d") ? 9 : (k==="g") ? 0 : 0;
+      const lx = cx+dx+ (k==="g"? 0:0), ly = cy+dy + (k==="g"? -0:0);
+      s += `<text x="${(k==="g")?cx:lx}" y="${(k==="g")?cy+1.8:ly+1.8}" font-size="${k==="g"?5:6}" font-weight="800" text-anchor="middle" fill="${k==="g"?"#fff":"var(--ink)"}" font-family="Archivo,Arial">${k}</text>`;
+    }
+  }
+  return s + `</svg>`;
+}
+
+/* ---------- pixel screen ---------- */
+function screen(grid, cell=46, gap=8){
+  let s = `<div class="screen" style="grid-template-columns:repeat(4,${cell}px);gap:${gap}px">`;
+  for (const r of grid) for (const v of r) s += `<div class="${v?'on':''}" style="width:${cell}px;height:${cell}px"></div>`;
+  return s + `</div>`;
+}
+function mini(grid, me){
+  let s = `<div class="mini">`;
+  grid.forEach((r,ri)=>r.forEach((v,ci)=>{ s += `<div class="${v?'on':''} ${me===ri*4+ci?'me':''}"></div>`; }));
+  return s + `</div>`;
+}
+
+/* ---------- navigation ---------- */
+const slides = [...document.querySelectorAll(".slide")];
+let cur = 0;
+function show(n, instant){
+  n = Math.max(0, Math.min(slides.length-1, n));
+  slides.forEach((s,i)=>{ s.classList.toggle("on", i===n); s.classList.toggle("back", i<n); if(instant) s.style.transition="none"; });
+  if (instant) requestAnimationFrame(()=>slides.forEach(s=>s.style.transition=""));
+  cur = n;
+  document.getElementById("navTxt").textContent = `${n+1} / ${slides.length} · ${slides[n].dataset.title}`;
+  document.getElementById("prog").style.width = ((n+1)/slides.length*100) + "%";
+  history.replaceState(null, "", "#" + (n+1));
+}
+function go(d){ show(cur + d); }
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if (["ArrowRight","PageDown"," "].includes(e.key)){ e.preventDefault(); go(1); }
+  if (["ArrowLeft","PageUp"].includes(e.key)){ e.preventDefault(); go(-1); }
+  if (e.key === "f" || e.key === "F"){ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+});
+function fit(){
+  const s = Math.min(innerWidth/1600, innerHeight/900);
+  document.getElementById("stage").style.transform = `translate(-50%,-50%) scale(${s})`;
+}
+addEventListener("resize", fit); fit();
+
+/* ---------- switches ---------- */
+function switches(el, state, onChange, opt={}){
+  const node = document.getElementById(el);
+  const weights = [8,4,2,1];
+  node.innerHTML = VARS.map((v,i)=>`<div class="sw ${opt.small?'small':''} ${opt.unused&&opt.unused.includes(v)?'unused':''}">
+     ${opt.noWeight?'':`<div class="w">2<sup>${3-i}</sup> = ${weights[i]}</div>`}
+     <div class="t ${state[v]?'on':''}" data-v="${v}">${state[v]}</div><div class="n">${v}</div></div>`).join("");
+  node.querySelectorAll(".t").forEach(t => t.onclick = () => { const v=t.dataset.v; state[v]^=1; onChange(); });
+}
+
+/* ---------- 1 title ---------- */
+let titleN = 0;
+function titleTick(){
+  const n = titleN % 10;
+  document.getElementById("titleDisp").innerHTML = seven(k=>SEG[n].includes(k), {w:150});
+  document.getElementById("titleCode").textContent = code(n);
+  document.getElementById("titleScreen").innerHTML = screen(PICS[titleN%4], 40, 7);
+  titleN++;
+}
+titleTick(); setInterval(titleTick, 1400);
+
+/* ---------- 2 agenda ---------- */
+document.getElementById("agenda").innerHTML = [
+  ["1","The display"],["2","Binary input"],["3","Truth table"],["4","K-map: segment a"],["5","The circuit"],["6","Pictures and zoom out"]
+].map(([n,t])=>`<div class="card" style="flex:1;padding:18px 20px"><div class="mono" style="color:var(--acc);font-weight:700;font-size:16px">${n}</div><div style="font-size:20px;font-weight:700;margin-top:6px">${t}</div></div>`).join("");
+
+/* ---------- 3 display ---------- */
+function setDigit(n){
+  document.getElementById("dispLabeled").innerHTML = seven(k=>SEG[n].includes(k), {w:210, labels:true});
+  const on = BARS.split("").filter(k=>SEG[n].includes(k));
+  document.getElementById("digitSays").innerHTML = `Digit <b>${n}</b> lights <b>${on.length}</b> bars: ${on.map(k=>`<span class="mono" style="font-weight:700">${k}</span>`).join(", ")}.`;
+  document.querySelectorAll("#digitButtons .btn").forEach((b,i)=>b.classList.toggle("primary", i===n));
+}
+document.getElementById("digitButtons").innerHTML = [...Array(10).keys()].map(n=>`<button class="btn" style="font-size:26px;height:70px" onclick="setDigit(${n})">${n}</button>`).join("");
+setDigit(8);
+
+/* ---------- 4 binary ---------- */
+const bin = {A:0,B:1,C:1,D:0};
+function drawBin(){
+  switches("binSw", bin, drawBin);
+  const n = bin.A*8 + bin.B*4 + bin.C*2 + bin.D;
+  document.getElementById("binSum").innerHTML = `${bin.A}×8 + ${bin.B}×4 + ${bin.C}×2 + ${bin.D}×1`;
+  document.getElementById("binVal").innerHTML = n <= 9 ? `= ${n}` : `= ${n} <span style="font-size:22px;color:var(--mut);font-weight:500">(never used: don't care)</span>`;
+  let t = `<tr><th>digit</th><th>A B C D</th></tr>`;
+  for (let d=0; d<10; d++) t += `<tr class="${d===n?'cur':''}"><td style="font-weight:700">${d}</td><td class="code">${code(d).split("").join(" ")}</td></tr>`;
+  t += `<tr class="${n>9?'cur':''}"><td style="color:var(--faint)">10–15</td><td class="code" style="color:var(--faint)">X</td></tr>`;
+  document.getElementById("binTable").innerHTML = t;
+}
+drawBin();
+
+/* ---------- 5 truth table ---------- */
+(function(){
+  let t = `<tr><th colspan="2" style="text-align:left">input</th><th></th><th colspan="7" style="text-align:center">bars (1 = on)</th></tr>`;
+  t += `<tr><th>digit</th><th>A B C D</th><th style="border-bottom:none"></th>${BARS.split("").map(k=>`<th style="text-transform:none"><div style="font-size:18px;color:var(--ink);font-family:var(--font);font-weight:800">${k}</div><div style="font-size:11px;letter-spacing:0;text-transform:none">${BARNAME[k]}</div></th>`).join("")}</tr>`;
+  for (let d=0; d<10; d++){
+    t += `<tr data-d="${d}"><td style="font-weight:800">${d}</td><td class="code">${code(d).split("").join(" ")}</td><td style="border:none;width:24px;color:var(--faint)">→</td>${BARS.split("").map(k=>SEG[d].includes(k)?`<td class="v1">1</td>`:`<td class="v0">0</td>`).join("")}</tr>`;
+  }
+  const tb = document.getElementById("truthTable"); tb.innerHTML = t; tb.style.fontSize = "19px";
+  const set = d => { document.getElementById("truthDisp").innerHTML = seven(k=>SEG[d].includes(k), {w:170, labels:true}); document.getElementById("truthCode").textContent = code(d); tb.querySelectorAll("tr[data-d]").forEach(r=>r.classList.toggle("cur", +r.dataset.d===d)); };
+  tb.querySelectorAll("tr[data-d]").forEach(r => r.onmouseenter = () => set(+r.dataset.d));
+  set(2);
+})();
+
+/* ---------- 6 / 9 strips ---------- */
+function strip(el, bar, w){
+  document.getElementById(el).innerHTML = [...Array(10).keys()].map(d => {
+    const on = SEG[d].includes(bar);
+    return `<div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+      ${seven(k=>SEG[d].includes(k), {w, hl: on ? bar : null})}
+      <div style="font-size:${w>80?26:20}px;font-weight:800">${d}</div>
+      <span class="chip ${on?'on':'off'}">${bar} ${on?'on':'off'}</span></div>`;
+  }).join("");
+}
+strip("stripA", "a", 116);
+strip("stripB", "b", 58);
+
+/* ---------- K-map engine (SVG) ---------- */
+const GRAY = [0,1,3,2];               // index -> 2-bit value
+const CELL = 96, KX = 92, KY = 84;    // cell size and margins
+function kcode(r,c){ return GRAY[c]*4 + GRAY[r]; }   // columns = A B, rows = C D
+function kcellsOf(term){
+  const ok = (v2, xa, xb) => term.every(([x,p]) => (x===xa ? ((v2>>1)&1)===p : x===xb ? (v2&1)===p : true));
+  const cols = [0,1,2,3].filter(c => ok(GRAY[c],"A","B"));
+  const rows = [0,1,2,3].filter(r => ok(GRAY[r],"C","D"));
+  return {rows, cols};
+}
+function spans(idx){
+  idx = [...idx].sort((a,b)=>a-b);
+  const contiguous = idx.every((v,i)=> i===0 || v===idx[i-1]+1);
+  if (contiguous) return [[idx[0], idx[idx.length-1], false, false]];
+  return [[0,0,true,false],[3,3,false,true]];   // {0,3}: wraps around the edge
+}
+function kmap(id, opt){
+  // opt: val(n) -> "1"|"0"|"X"|"" ; sub(n) -> small text ; terms: [...] ; colors ; click
+  const W = KX + 4*CELL + 30, H = KY + 4*CELL + 30;
+  let s = `<svg class="kmap" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  s += `<defs><clipPath id="${id}-clip"><rect x="${KX}" y="${KY}" width="${4*CELL}" height="${4*CELL}"/></clipPath></defs>`;
+  // headers
+  s += `<text x="${KX + 2*CELL}" y="22" text-anchor="middle" font-size="20" font-weight="800">A B</text>`;
+  s += `<text x="22" y="${KY + 2*CELL}" text-anchor="middle" font-size="20" font-weight="800" transform="rotate(-90 22 ${KY+2*CELL})">C D</text>`;
+  for (let i=0;i<4;i++){
+    s += `<text x="${KX + i*CELL + CELL/2}" y="${KY-14}" text-anchor="middle" font-size="18" font-family="JetBrains Mono" fill="var(--mut)">${GRAY[i].toString(2).padStart(2,"0")}</text>`;
+    s += `<text x="${KX-16}" y="${KY + i*CELL + CELL/2 + 6}" text-anchor="end" font-size="18" font-family="JetBrains Mono" fill="var(--mut)">${GRAY[i].toString(2).padStart(2,"0")}</text>`;
+  }
+  for (let r=0;r<4;r++) for (let c=0;c<4;c++){
+    const n = kcode(r,c), x = KX + c*CELL, y = KY + r*CELL;
+    const v = opt.val(n);
+    const cls = v==="1"?"one":v==="0"?"zero":v==="X"?"x":"";
+    s += `<g class="kcell ${opt.click && n<=9 ? 'click':''}" data-n="${n}" ${opt.click && n<=9 ? `onclick="${opt.click}(${n})"`:''}>
+      <rect class="bg" x="${x}" y="${y}" width="${CELL}" height="${CELL}" stroke="var(--line)" stroke-width="1"/>
+      <text x="${x+7}" y="${y+17}" font-size="12" font-family="JetBrains Mono" fill="var(--faint)">${code(n)}</text>
+      ${opt.sub ? `<text x="${x+CELL-8}" y="${y+CELL-9}" text-anchor="end" font-size="12" fill="var(--faint)">${opt.sub(n)}</text>` : ""}
+      <text class="kval ${cls}" x="${x+CELL/2}" y="${y+CELL/2+3}">${v}</text></g>`;
+  }
+  // groups
+  s += `<g clip-path="url(#${id}-clip)">`;
+  (opt.terms||[]).forEach((term, gi) => {
+    const {rows, cols} = kcellsOf(term);
+    const col = opt.colors[gi % opt.colors.length];
+    const inset = 8 + gi*5;
+    for (const [r0,r1,openTop,openBot] of spans(rows)) for (const [c0,c1,openL,openR] of spans(cols)){
+      let x = KX + c0*CELL + inset, y = KY + r0*CELL + inset;
+      let w = (c1-c0+1)*CELL - 2*inset, h = (r1-r0+1)*CELL - 2*inset;
+      if (openL){ x -= 60; w += 60; } if (openR){ w += 60; }
+      if (openTop){ y -= 60; h += 60; } if (openBot){ h += 60; }
+      s += `<rect class="gshape g${gi}" data-g="${gi}" x="${x}" y="${y}" width="${w}" height="${h}" rx="20" fill="${col}" stroke="${col}"/>`;
+    }
+  });
+  s += `</g><rect x="${KX}" y="${KY}" width="${4*CELL}" height="${4*CELL}" fill="none" stroke="var(--ink)" stroke-width="2.5"/></svg>`;
+  document.getElementById(id).innerHTML = s;
+}
+const GCOL = ["var(--g1)","var(--g2)","var(--g3)","var(--g4)"];
+
+/* ---------- 7 fill K-map for segment a ---------- */
+let userA = {}, fillStep = 0;
+const truthA = n => n<=9 ? (SEG[n].includes("a") ? "1" : "0") : "X";
+function drawFillList(active){
+  let t = `<tr><th>digit</th><th></th><th>A B C D</th><th>a</th></tr>`;
+  for (let d=0; d<10; d++){
+    const on = SEG[d].includes("a");
+    t += `<tr class="${d===active?'cur':''}"><td style="font-weight:800;font-size:19px">${d}</td><td style="padding:3px 6px">${seven(k=>SEG[d].includes(k), {w:22, hl: on?'a':null})}</td><td class="code">${code(d)}</td>${on?`<td class="v1">1</td>`:`<td class="v0">0</td>`}</tr>`;
+  }
+  document.getElementById("fillList").innerHTML = t;
+}
+function drawFill(active, popN){
+  kmap("kmapFill", {
+    val: n => n>9 ? "X" : (userA[n]===undefined ? "" : userA[n]),
+    sub: n => n<=9 ? `digit ${n}` : "unused",
+    click: "fillClick"
+  });
+  const svg = document.querySelector("#kmapFill svg");
+  if (active !== undefined && active !== null){ const g = svg.querySelector(`.kcell[data-n="${active}"]`); if (g) g.classList.add("cur"); }
+  if (popN !== undefined){ const g = svg.querySelector(`.kcell[data-n="${popN}"] .kval`); if (g){ g.style.transformBox="fill-box"; g.style.transformOrigin="center"; g.classList.add("pop"); } }
+  svg.querySelectorAll(".kcell").forEach(g => {
+    const n = +g.dataset.n;
+    g.addEventListener("mouseenter", () => { if (n<=9) drawFillList(n); });
+  });
+  drawFillList(active);
+}
+function fillClick(n){ const c = userA[n]; userA[n] = c===undefined ? "1" : c==="1" ? "0" : undefined; document.getElementById("fillMsg").textContent=""; drawFill(n, n); }
+function fillNext(){
+  if (fillStep > 9){ document.getElementById("fillMsg").textContent = "All 10 digits are in. Now we look for groups."; return; }
+  const d = fillStep++; userA[d] = truthA(d);
+  document.getElementById("fillMsg").innerHTML = `Digit <b>${d}</b> = <span class="mono">${code(d)}</span>: column A B = <span class="mono">${code(d).slice(0,2)}</span>, row C D = <span class="mono">${code(d).slice(2)}</span>. Bar a is ${userA[d]==="1"?"<b>on → 1</b>":"<b>off → 0</b>"}.`;
+  drawFill(d, d);
+}
+function fillAll(){ for (let d=0; d<10; d++) userA[d] = truthA(d); fillStep = 10; document.getElementById("fillMsg").textContent = "All 10 digits are in."; drawFill(null); }
+function fillReset(){ userA = {}; fillStep = 0; document.getElementById("fillMsg").textContent = ""; drawFill(null); }
+function fillCheck(){
+  let wrong = 0, empty = 0;
+  for (let d=0; d<10; d++){ if (userA[d]===undefined) empty++; else if (userA[d]!==truthA(d)) wrong++; }
+  document.getElementById("fillMsg").innerHTML = (wrong===0 && empty===0) ? "<b style='color:var(--acc)'>Correct.</b> Every cell matches its digit." : `${wrong} wrong, ${empty} still empty. Compare each cell with the digit in its corner.`;
+}
+drawFill(null);
+
+/* ---------- 8 / 9 groups ---------- */
+function groupSlide(bar, mapId, listId, formulaId, stateKey){
+  const terms = SEGF[bar];
+  kmap(mapId, { val: n => n<=9 ? (SEG[n].includes(bar)?"1":"0") : "X", sub: n => n<=9 ? `digit ${n}` : "", terms, colors: GCOL });
+  const desc = {
+    a: ["the right half: A = 1 (only X and 1s)", "the two bottom rows: C = 1", "the middle square: B = 1 and D = 1", "the four corners, wrapping around: B = 0 and D = 0"],
+    b: ["the outer columns, wrapping around: B = 0", "the top row: C = 0 and D = 0", "the third row: C = 1 and D = 1"]
+  }[bar];
+  document.getElementById(listId).innerHTML = terms.map((t,i)=>`<div class="term" data-i="${i}" style="display:flex;gap:14px;align-items:center;font-size:20px">
+     <span style="width:22px;height:22px;border-radius:6px;border:4px solid ${GCOL[i]};flex:none"></span>
+     <span style="color:var(--mut)">${desc[i]}</span><b style="margin-left:auto;font-size:24px">${tstr(t)}</b></div>`).join("");
+  document.getElementById(formulaId).innerHTML = `${bar} = ` + terms.map((t,i)=>`<span class="term" data-i="${i}">${tstr(t)}</span>`).join(`<span class="term plus" data-i="x">&nbsp;+&nbsp;</span>`);
+  window[stateKey] = 0;
+}
+function showGroups(mapId, listId, formulaId, k){
+  document.querySelectorAll(`#${mapId} .gshape`).forEach(g => g.classList.toggle("show", +g.dataset.g < k));
+  document.querySelectorAll(`#${listId} .term, #${formulaId} .term`).forEach(e => {
+    if (e.dataset.i === "x") return; e.classList.toggle("show", +e.dataset.i < k); });
+  const plus = [...document.querySelectorAll(`#${formulaId} .plus`)];
+  plus.forEach((p,i) => p.classList.toggle("show", i+1 < k));
+}
+groupSlide("a", "kmapA", "groupListA", "formulaA", "gA");
+groupSlide("b", "kmapB", "groupListB", "formulaB", "gB");
+function nextGroupA(){ gA = Math.min(SEGF.a.length, gA+1); showGroups("kmapA","groupListA","formulaA", gA); }
+function resetGroupA(){ gA = 0; showGroups("kmapA","groupListA","formulaA", 0); }
+function nextGroupB(){ gB = Math.min(SEGF.b.length, gB+1); showGroups("kmapB","groupListB","formulaB", gB); }
+function resetGroupB(){ gB = 0; showGroups("kmapB","groupListB","formulaB", 0); }
+
+/* ---------- 10 all formulas ---------- */
+(function(){
+  const tb = document.getElementById("allTable");
+  tb.innerHTML = `<tr><th>bar</th><th>where</th><th style="text-align:left">formula</th></tr>` +
+    BARS.split("").map(k=>`<tr data-k="${k}" style="cursor:default"><td style="font-weight:800;font-size:26px">${k}</td><td style="color:var(--mut);font-size:18px">${BARNAME[k]}</td><td class="mono" style="text-align:left;font-size:22px">${fstr(SEGF[k])}</td></tr>`).join("");
+  const set = k => { document.getElementById("allDisp").innerHTML = seven(()=>false, {w:200, hl:k, labels:true, off:"#e6e9ec"}); tb.querySelectorAll("tr[data-k]").forEach(r=>r.classList.toggle("cur", r.dataset.k===k)); };
+  tb.querySelectorAll("tr[data-k]").forEach(r => r.onmouseenter = () => set(r.dataset.k));
+  set("c");
+})();
+
+/* ---------- circuit engine (Logisim style) ---------- */
+function circuit(el, outputs, state, opt){
+  // outputs: [{name, label, terms}] ; state: {A,B,C,D} ; opt: {onToggle, unused:[...] , lampDisplay}
+  const used = {}; VARS.forEach(v => used[v] = {p:false, n:false});
+  outputs.forEach(o => o.terms.forEach(t => t.forEach(([x,p]) => { if (p) used[x].p = true; else used[x].n = true; })));
+  const RS = opt.railStep || 40, WS = opt.wireStep || 17, BG = opt.blockGap || 22;
+  // rails
+  const rails = []; let x = 70;
+  VARS.forEach(v => {
+    const u = used[v]; if (!u.p && !u.n){ rails.push({v, unused:true, x}); x += RS; return; }
+    rails.push({v, p:1, x}); const px = x; x += RS;
+    if (u.n){ rails.push({v, p:0, x, from:px}); x += RS; }
+  });
+  const railOf = (v,p) => rails.find(r => r.v===v && r.p===p && !r.unused);
+  const lastRail = x - RS;
+  const TOP = 150;
+  const xAND = lastRail + 70, ANDW = 46, xOR = xAND + ANDW + 70, ORW = 58, xLamp = xOR + ORW + 66;
+  // layout blocks
+  let y = TOP; const blocks = [];
+  outputs.forEach(o => {
+    const items = []; const ys = [];
+    o.terms.forEach(t => {
+      if (t.length === 1){ items.push({kind:"direct", lit:t[0], y}); ys.push(y); y += WS; }
+      else { const wy = t.map((l,i)=>y + i*WS); items.push({kind:"and", term:t, wy}); ys.push(...wy); y += t.length*WS; }
+    });
+    const top = ys[0], bot = ys[ys.length-1];
+    blocks.push({o, items, top, bot, mid:(top+bot)/2});
+    y += BG;
+  });
+  const H = y + 10, W = xLamp + (opt.labelW || 170);
+  const P = []; const dyn = [];   // dyn: {sel, fn}
+  // input pins and rails
+  rails.forEach(r => {
+    if (r.unused){
+      P.push(`<g class="pin" data-v="${r.v}"><rect x="${r.x-20}" y="20" width="40" height="34" rx="8" fill="#fff" stroke="var(--faint)" stroke-width="2" stroke-dasharray="4 3"/><text class="lab pinv" x="${r.x}" y="43" text-anchor="middle" fill="var(--faint)"></text></g>`);
+      P.push(`<text class="lab" x="${r.x}" y="14" text-anchor="middle" fill="var(--faint)">${r.v}</text>`);
+      return;
+    }
+    if (r.p === 1){
+      P.push(`<path class="wire rail" data-l="${r.v}1" d="M${r.x} 54 V ${H-14}"/>`);
+      P.push(`<g class="pin" data-v="${r.v}"><rect x="${r.x-20}" y="20" width="40" height="34" rx="8" stroke-width="2.5"/><text class="lab pinv" x="${r.x}" y="43" text-anchor="middle" fill="#fff"></text></g>`);
+      P.push(`<text class="lab" x="${r.x}" y="14" text-anchor="middle">${r.v}</text>`);
+    } else {
+      // branch from positive rail into a NOT gate, then down
+      P.push(`<path class="wire" data-l="${r.v}1" d="M${r.from} 76 H ${r.x} V 88"/>`);
+      P.push(`<circle class="dot" data-l="${r.v}1" cx="${r.from}" cy="76" r="5"/>`);
+      P.push(`<path class="gate" d="M${r.x-12} 88 H ${r.x+12} L ${r.x} 110 Z"/><circle class="gate" cx="${r.x}" cy="115" r="4.5"/>`);
+      P.push(`<path class="wire rail" data-l="${r.v}0" d="M${r.x} 120 V ${H-14}"/>`);
+      P.push(`<text class="lab" x="${r.x+16}" y="140" font-size="16">${lit(r.v,0)}</text>`);
+    }
+  });
+  const unusedR = rails.filter(r=>r.unused);
+  if (unusedR.length){ const ux = unusedR.reduce((a,r)=>a+r.x,0)/unusedR.length; P.push(`<text class="lab2" x="${ux}" y="78" text-anchor="middle">not used</text>`); }
+  // blocks
+  const G = [];
+  blocks.forEach((b, bi) => {
+    const orIns = [];
+    b.items.forEach(it => {
+      if (it.kind === "direct"){
+        const [v,p] = it.lit, r = railOf(v,p);
+        const xEnd = b.items.length===1 ? xLamp-16 : xOR + 10;
+        P.push(`<path class="wire" data-l="${v}${p}" d="M${r.x} ${it.y} H ${xEnd}"/>`);
+        P.push(`<circle class="dot" data-l="${v}${p}" cx="${r.x}" cy="${it.y}" r="5"/>`);
+        orIns.push(it.y);
+      } else {
+        it.term.forEach(([v,p], i) => {
+          const r = railOf(v,p), wy = it.wy[i];
+          P.push(`<path class="wire" data-l="${v}${p}" d="M${r.x} ${wy} H ${xAND+6}"/>`);
+          P.push(`<circle class="dot" data-l="${v}${p}" cx="${r.x}" cy="${wy}" r="5"/>`);
+        });
+        const top = it.wy[0] - 12, bot = it.wy[it.wy.length-1] + 12, h = bot - top, m = (top+bot)/2;
+        const key = "t" + bi + "_" + it.wy[0];
+        const xEnd = b.items.length===1 ? xLamp-16 : xOR + 10;
+        P.push(`<path class="wire" data-t="${key}" d="M${xAND+ANDW-6} ${m} H ${xAND+ANDW+18} V ${it.wy[0] + (it.wy.length-1)*WS/2} H ${xEnd}"/>`);
+        G.push(`<path class="gate" d="M${xAND} ${top} H ${xAND+ANDW-h/2} A ${h/2} ${h/2} 0 0 1 ${xAND+ANDW-h/2} ${bot} H ${xAND} Z"/>`);
+        dyn.push({sel:`[data-t="${key}"]`, fn: st => evTerm(it.term, st)});
+        orIns.push(m);
+      }
+    });
+    const val = st => evF(b.o.terms, st);
+    if (b.items.length > 1){
+      const top = b.top - 14, bot = b.bot + 14, m = (top+bot)/2;
+      G.push(`<path class="gate" d="M${xOR} ${top} Q ${xOR+ORW*0.55} ${top} ${xOR+ORW} ${m} Q ${xOR+ORW*0.55} ${bot} ${xOR} ${bot} Q ${xOR+16} ${m} ${xOR} ${top} Z"/>`);
+      P.push(`<path class="wire" data-o="${bi}" d="M${xOR+ORW} ${m} H ${xLamp-16}"/>`);
+      b.lampY = m;
+    } else b.lampY = b.items[0].kind==="direct" ? b.items[0].y : b.items[0].wy[0] + (b.items[0].wy.length-1)*WS/2;
+    G.push(`<circle class="lamp" data-lamp="${bi}" cx="${xLamp}" cy="${b.lampY}" r="15" stroke="var(--ink)" stroke-width="2"/>`);
+    G.push(`<text class="lab" x="${xLamp+26}" y="${b.lampY+6}">${b.o.name}</text>`);
+    if (b.o.label) G.push(`<text class="lab2" x="${xLamp+34+b.o.name.length*12}" y="${b.lampY+6}">${b.o.label}</text>`);
+    dyn.push({sel:`[data-o="${bi}"]`, fn: val});
+    dyn.push({sel:`[data-lamp="${bi}"]`, fn: val, lamp:true});
+  });
+  const node = document.getElementById(el);
+  node.innerHTML = `<svg class="circ" width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMin meet">${P.join("")}${G.join("")}</svg>`;
+  const svg = node.querySelector("svg");
+  function update(){
+    svg.querySelectorAll("[data-l]").forEach(e => {
+      const v = e.dataset.l[0], p = +e.dataset.l[1], on = state[v] === p;
+      if (e.tagName === "circle") e.setAttribute("class", "dot " + (on ? "dot1" : "dot0"));
+      else e.setAttribute("class", "wire " + (on ? "w1" : "w0"));
+    });
+    dyn.forEach(d => svg.querySelectorAll(d.sel).forEach(e => {
+      const on = d.fn(state);
+      if (d.lamp){ e.setAttribute("fill", on ? "var(--led)" : "#fff"); e.style.filter = on ? "drop-shadow(0 0 6px rgba(226,59,59,.8))" : "none"; }
+      else e.setAttribute("class", "wire " + (on ? "w1" : "w0"));
+    }));
+    svg.querySelectorAll(".pin").forEach(g => {
+      const v = g.dataset.v, on = state[v], r = g.querySelector("rect"), t = g.querySelector(".pinv");
+      t.textContent = on;
+      if (r.getAttribute("stroke-dasharray")){ t.setAttribute("fill","var(--faint)"); return; }
+      r.setAttribute("fill", on ? "var(--w1)" : "#fff"); r.setAttribute("stroke", on ? "var(--w1)" : "var(--ink)");
+      t.setAttribute("fill", on ? "#fff" : "var(--ink)");
+    });
+  }
+  svg.querySelectorAll(".pin").forEach(g => g.addEventListener("click", () => { state[g.dataset.v] ^= 1; opt.onToggle && opt.onToggle(); }));
+  update();
+  return update;
+}
+
+/* ---------- 11 one bar ---------- */
+const stA = {A:0,B:0,C:0,D:0};
+const updA = circuit("circA", [{name:"a", label:"top bar", terms:SEGF.a}], stA, {onToggle: refreshA, railStep:56, wireStep:36, labelW:200});
+function refreshA(){
+  updA(); const n = stA.A*8+stA.B*4+stA.C*2+stA.D, a = evF(SEGF.a, stA);
+  document.getElementById("circADisp").innerHTML = seven(k => n<=9 ? SEG[n].includes(k) : (k==="a" && !!a), {w:150, hl:"a"});
+  document.getElementById("circACode").innerHTML = `${code(n)} = ${n<=9 ? "digit " + n : n + " (never used)"} → a = <span style="color:${a?'var(--led)':'var(--faint)'}">${a ? "1, on" : "0, off"}</span>`;
+  document.getElementById("circAWhy").innerHTML = SEGF.a.map(t => `${tstr(t)} = <b style="color:${evTerm(t,stA)?'var(--w1)':'var(--faint)'}">${evTerm(t,stA)}</b>`).join(" &nbsp;·&nbsp; ") +
+    `<br>${a ? "At least one term is 1, so the OR gate gives 1." : "Every term is 0, so the OR gate gives 0."}`;
+  document.getElementById("exA2").classList.toggle("primary", n===2);
+  document.getElementById("exA4").classList.toggle("primary", n===4);
+}
+function exA(n){ const b = bitsOf(n); Object.assign(stA, b); refreshA(); }
+exA(2);
+
+/* ---------- 12 full circuit ---------- */
+const stF = {A:0,B:0,C:1,D:0};
+const updF = circuit("circFull", BARS.split("").map(k=>({name:k, label:BARNAME[k], terms:SEGF[k]})), stF, {onToggle: refreshF, railStep:38, wireStep:16, blockGap:16, labelW:150});
+function refreshF(){
+  updF(); switches("fullSw", stF, refreshF, {small:true, noWeight:true});
+  const n = stF.A*8+stF.B*4+stF.C*2+stF.D;
+  document.getElementById("fullDisp").innerHTML = seven(k => !!evF(SEGF[k], stF), {w:120});
+  document.getElementById("fullCode").textContent = code(n);
+  document.getElementById("fullSays").innerHTML = n<=9 ? `digit <b style="color:var(--ink)">${n}</b>` : `${n}: never used`;
+}
+refreshF();
+
+/* ---------- 13 pictures ---------- */
+let picK = 1;
+function drawPic(){
+  document.getElementById("picButtons").innerHTML = PICS.map((p,k)=>`<button class="picbtn ${k===picK?'on':''}" onclick="picK=${k};drawPic()">${mini(p)}<span class="cd">${code(k)}</span><span class="nm">${PICNAME[k]}</span></button>`).join("");
+  document.getElementById("picScreen").innerHTML = screen(PICS[picK], 70, 10);
+}
+drawPic();
+
+/* ---------- 14 pixel K-maps ---------- */
+(function(){
+  const pix = [0, 1];
+  const names = ["Pixel 1 (top left)", "Pixel 2 (top row, second)"];
+  document.getElementById("pixK").innerHTML = pix.map((p,i)=>`<div class="col" style="gap:10px">
+     <div class="row" style="gap:18px;align-items:center"><div style="font-size:22px;font-weight:800">${names[i]}</div></div>
+     <div class="row" style="gap:16px;align-items:center">${PICS.map((g,k)=>`<div class="col" style="gap:4px;align-items:center">${mini(g,p)}<span class="mono" style="font-size:12px;color:var(--mut)">${code(k)}</span><span class="chip ${g[Math.floor(p/4)][p%4]?'on':'off'}">${g[Math.floor(p/4)][p%4]?'on':'off'}</span></div>`).join("")}</div>
+     <div id="pk${i}" style="transform:scale(.74);transform-origin:top left;height:362px;width:390px"></div>
+     <div style="font-size:34px;font-weight:800">= ${fstr(PIXF[p])}</div></div>`).join("");
+  pix.forEach((p,i) => {
+    kmap("pk"+i, { val: n => n<=3 ? (PICS[n][Math.floor(p/4)][p%4] ? "1" : "0") : "X", sub: n => n<=3 ? PICNAME[n].toLowerCase() : "", terms: PIXF[p], colors: GCOL });
+    document.querySelectorAll(`#pk${i} .gshape`).forEach(g => g.classList.add("show"));
+  });
+})();
+
+/* ---------- 15 pixel circuit ---------- */
+const stP = {A:0,B:0,C:0,D:1};
+const updP = circuit("circPix", PIXF.map((t,p)=>({name:`p${p+1}`, label:"", terms:t})), stP, {onToggle: refreshP, railStep:44, wireStep:15, blockGap:12, labelW:70});
+function refreshP(){
+  updP(); switches("pixSw", stP, refreshP, {small:true, noWeight:true, unused:["A","B"]});
+  const n = stP.A*8+stP.B*4+stP.C*2+stP.D;
+  const g = [0,1,2,3].map(r=>[0,1,2,3].map(c=>evF(PIXF[r*4+c], stP)));
+  document.getElementById("pixScreenLive").innerHTML = screen(g, 34, 6);
+  document.getElementById("pixSays").innerHTML = n<=3 ? `<b style="color:var(--ink)">${code(n)}</b><br>${PICNAME[n]}` : `<b style="color:var(--ink)">${code(n)}</b><br>not one of our codes`;
+}
+refreshP();
+
+/* ---------- 16 zoom out ---------- */
+(function(){
+  function stats(outs){
+    const nots = new Set(), inputs = new Set(); let ands = 0, ors = 0;
+    outs.forEach(o => { o.forEach(t => { t.forEach(([x,p]) => { inputs.add(x); if (!p) nots.add(x); }); if (t.length>1) ands++; }); if (o.length>1) ors++; });
+    return {inputs: inputs.size, outputs: outs.length, gates: nots.size + ands + ors};
+  }
+  const s7 = stats(BARS.split("").map(k=>SEGF[k])), s16 = stats(PIXF);
+  const phonePx = 1080*2400;
+  const panel = (title, sub, visual, rows) => `<div class="card" style="flex:1;display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center;min-height:470px">
+     <div style="height:250px;display:flex;align-items:center;justify-content:center">${visual}</div>
+     <div style="font-size:24px;font-weight:800">${title}</div><div style="color:var(--mut);font-size:17px;margin-top:-8px">${sub}</div>
+     <table style="font-size:18px;width:100%">${rows.map(([a,b])=>`<tr><td style="text-align:left;color:var(--mut)">${a}</td><td style="text-align:right;font-weight:800" class="mono">${b}</td></tr>`).join("")}</table></div>`;
+  const phone = `<div style="width:120px;height:240px;border-radius:22px;border:6px solid var(--ink);padding:8px;background:#101418"><div style="width:100%;height:100%;border-radius:10px;background-image:linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:3px 3px"></div></div>`;
+  document.getElementById("zoomRow").innerHTML =
+    panel("Seven-segment display", "our main project", seven(k=>SEG[8].includes(k), {w:110}), [["outputs", s7.outputs], ["inputs", s7.inputs], ["gates", s7.gates]]) +
+    `<div style="font-size:40px;color:var(--faint);align-self:center">→</div>` +
+    panel("4 × 4 picture", "going further", screen(PICS[1], 34, 6), [["outputs", s16.outputs], ["inputs used", s16.inputs + " of 4"], ["gates", s16.gates]]) +
+    `<div style="font-size:40px;color:var(--faint);align-self:center">→</div>` +
+    panel("A phone screen", "example: 1080 × 2400", phone, [["outputs (pixels)", phonePx.toLocaleString("en-US")], ["inputs to pick any picture", "one per pixel"], ["formulas", phonePx.toLocaleString("en-US")]]);
+})();
+
+/* ---------- 17 questions ---------- */
+document.getElementById("q1disp").innerHTML = seven(k=>SEG[1].includes(k), {w:60});
+document.getElementById("q2screen").innerHTML = screen(PICS[2], 22, 4);
+
+/* ---------- 18 summary ---------- */
+document.getElementById("summary").innerHTML = [
+  ["0110", "The digit goes in as 4 bits, each worth a power of two."],
+  ["table", "A truth table says which bars light for each digit."],
+  ["K-map", "For each bar, a K-map and its groups give the shortest formula."],
+  ["gates", "Each formula becomes AND, OR and NOT gates: that is the circuit."],
+  ["pixels", "Same idea for pictures: each picture gets a code, each pixel gets a formula."],
+  ["scale", "Big screens need millions of outputs, so they store pictures in memory instead."]
+].map(([k,t],i)=>`<div class="fade-in" style="animation-delay:${i*0.08}s;display:flex;gap:26px;align-items:center;padding:16px 22px;border-bottom:1px solid var(--line)"><span class="mono" style="width:110px;color:var(--acc);font-weight:700;font-size:18px">${k}</span><span style="font-size:24px">${t}</span></div>`).join("");
+
+/* ---------- start ---------- */
+show(Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1), true);
+</script>
+</body>
+</html>
