@@ -370,9 +370,9 @@ tr.cur td.v1{background:var(--led)}
     </div>
     <div class="card" style="flex:1">
       <p class="mono" style="font-size:14px;color:var(--acc);margin:0 0 10px;font-weight:700">QUESTION 2</p>
-      <p style="font-size:28px;line-height:1.35;margin:0 0 20px"><b>On the pixel circuit, what shows for 0010? And for 0111?</b></p>
+      <p style="font-size:28px;line-height:1.35;margin:0 0 20px"><b>The input is 0110 in binary. Which digit is it, and how many bars light up?</b></p>
       <button class="btn" onclick="this.nextElementSibling.classList.add('show')">Show answer</button>
-      <div class="reveal" style="margin-top:18px;display:flex;gap:24px;align-items:center"><div id="q2screen"></div><p style="font-size:24px;margin:0">0010 is the <b>border</b>. 0111 is never used, so it is "don't care": the circuit may show anything.</p></div>
+      <div class="reveal" style="margin-top:18px;display:flex;gap:24px;align-items:center"><div id="q2screen"></div><p style="font-size:24px;margin:0">0110 = 0·8 + 1·4 + 1·2 + 0·1 = <b>6</b>. Digit 6 lights <b>6 bars</b>: a, c, d, e, f, g (only b is off).</p></div>
     </div>
   </div>
 </section>
@@ -892,7 +892,7 @@ refreshP();
 
 /* ---------- 17 questions ---------- */
 document.getElementById("q1disp").innerHTML = seven(k=>SEG[1].includes(k), {w:60});
-document.getElementById("q2screen").innerHTML = screen(PICS[2], 22, 4);
+document.getElementById("q2screen").innerHTML = seven(k=>SEG[6].includes(k), {w:60});
 
 /* ---------- 18 summary ---------- */
 document.getElementById("summary").innerHTML = [
